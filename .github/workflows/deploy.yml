@@ -20,6 +20,14 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
+      - name: Check weights file exists
+        run: |
+          if [ ! -f "weights/trained_weights.npz" ]; then
+            echo "ERROR: weights/trained_weights.npz not found."
+            echo "Run the training notebook and commit the weights file before deploying."
+            exit 1
+          fi
+
       - name: Boot test
         run: |
           uvicorn app.main:app --host 0.0.0.0 --port 8000 &
@@ -27,6 +35,5 @@ jobs:
           curl --fail http://localhost:8000/api/v1/health
           kill %1
 
-      # Trigger Render to redeploy from your GitHub repo
       - name: Trigger Render deploy
         run: curl --fail -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
