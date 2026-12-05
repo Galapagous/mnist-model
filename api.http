@@ -1,0 +1,18 @@
+### Health check
+GET http://localhost:8000/api/v1/health
+Accept: application/json
+
+###
+
+### Predict digit from an image file
+# Replace the file path below with your actual PNG or JPEG image path
+POST http://localhost:8000/api/v1/predict
+Content-Type: multipart/form-data; boundary=----Boundary
+
+------Boundary
+Content-Disposition: form-data; name="file"; filename="digit.png"
+Content-Type: image/png
+
+< ./digit.png
+
+------Boundary--
