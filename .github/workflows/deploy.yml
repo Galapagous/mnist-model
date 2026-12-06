@@ -20,20 +20,35 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Check weights file exists
+      # ── Pull latest production model from W&B registry ───────────────────
+      - name: Pull model from W&B
+        env:
+          WANDB_API_KEY: ${{ secrets.WANDB_API_KEY }}
         run: |
-          if [ ! -f "weights/trained_weights.npz" ]; then
-            echo "ERROR: weights/trained_weights.npz not found."
-            echo "Run the training notebook and commit the weights file before deploying."
-            exit 1
-          fi
+          python - <<'EOF'
+          import wandb
+          import shutil
 
+          run = wandb.init(project="mnist-digit-predictor", entity="galapagous", job_type="deploy")
+
+          # Pull the artifact tagged "production"
+          artifact = run.use_artifact("galapagous/mnist-digit-predictor/mnist-model:production")
+          artifact_dir = artifact.download()
+
+          # Move model.pth into the weights folder
+          shutil.copy(f"{artifact_dir}/model.pth", "weights/model.pth")
+          print(f"Model pulled from W&B → weights/model.pth")
+          run.finish()
+          EOF
+
+      # ── Boot test ─────────────────────────────────────────────────────────
       - name: Boot test
         run: |
           uvicorn app.main:app --host 0.0.0.0 --port 8000 &
-          sleep 3
+          sleep 5
           curl --fail http://localhost:8000/api/v1/health
           kill %1
 
+      # ── Trigger Render deploy ─────────────────────────────────────────────
       - name: Trigger Render deploy
         run: curl --fail -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
